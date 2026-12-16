@@ -291,6 +291,55 @@ fieldset.extras legend{font-weight:600;font-size:.95rem;padding:0 6px}
 .lang-switch button + button{border-left:1px solid var(--line)}
 .lang-switch button:hover{color:var(--text);background:var(--panel)}
 .lang-switch button[aria-pressed="true"]{background:var(--accent2);color:#fff}
+
+/* chatbot widget */
+.aegis-chat-fab{position:fixed;right:18px;z-index:60;display:inline-flex;align-items:center;gap:9px;min-height:52px;
+  padding:12px 20px;border-radius:999px;border:1px solid var(--accent2);background:var(--accent2);color:#fff;
+  font:inherit;font-weight:600;font-size:.98rem;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.45);
+  bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transition:background .2s}
+.aegis-chat-fab:hover{background:var(--accent);color:#06220f}
+.aegis-chat-fab svg{width:21px;height:21px;flex:0 0 auto}
+.aegis-chat-panel{position:fixed;right:18px;z-index:61;width:min(384px,calc(100vw - 24px));
+  height:min(580px,calc(100dvh - 118px));display:flex;flex-direction:column;overflow:hidden;
+  background:var(--bg2);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 48px rgba(0,0,0,.55);
+  bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.aegis-chat-panel[hidden]{display:none}
+@media(max-width:560px){.aegis-chat-panel{right:12px;left:12px;width:auto}.aegis-chat-fab{right:12px}}
+.aegis-chat-head{display:flex;align-items:center;gap:12px;padding:15px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.aegis-chat-head .mark{width:34px;height:34px;flex:0 0 auto;border:2px solid var(--accent);border-radius:50%;
+  display:grid;place-items:center;color:var(--accent);font-size:.95rem}
+.aegis-chat-head h2{font-size:1.02rem;font-weight:700}
+.aegis-chat-head p{margin:1px 0 0;color:var(--faint);font-size:.84rem;line-height:1.35}
+.aegis-chat-close{margin-left:auto;flex:0 0 auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);
+  background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.aegis-chat-close:hover{color:var(--text);border-color:var(--accent)}
+.aegis-chat-close svg{width:17px;height:17px}
+.aegis-chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.aegis-chat-msg{max-width:88%;padding:11px 14px;border-radius:14px;font-size:.95rem;line-height:1.55;overflow-wrap:break-word}
+.aegis-chat-msg.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px;color:var(--text)}
+.aegis-chat-msg.user{align-self:flex-end;background:var(--accent2);color:#fff;border-bottom-right-radius:4px}
+.aegis-chat-msg p{margin:0}
+.aegis-chat-msg p + p{margin-top:8px}
+.aegis-chat-msg ul{margin:8px 0;padding-left:18px}
+.aegis-chat-msg li{margin:3px 0}
+.aegis-chat-msg a{color:var(--accent);font-weight:600}
+.aegis-chat-typing{align-self:flex-start;display:flex;gap:5px;padding:14px;background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;border-bottom-left-radius:4px}
+.aegis-chat-typing span{width:7px;height:7px;border-radius:50%;background:var(--faint);animation:aegis-chat-blink 1s infinite}
+.aegis-chat-typing span:nth-child(2){animation-delay:.18s}
+.aegis-chat-typing span:nth-child(3){animation-delay:.36s}
+@keyframes aegis-chat-blink{0%,100%{opacity:.3}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.aegis-chat-typing span{animation:none}}
+.aegis-chat-chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 4px;border-top:1px solid var(--line)}
+.aegis-chat-chip{border:1px solid #24513a;background:#0f2a1c;color:#b9e8cc;border-radius:999px;padding:8px 14px;
+  min-height:38px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+.aegis-chat-chip:hover{border-color:var(--accent);color:var(--accent)}
+.aegis-chat-form{display:flex;gap:9px;padding:12px 14px 14px}
+.aegis-chat-form input{flex:1;min-width:0;min-height:48px}
+.aegis-chat-send{flex:0 0 auto;width:48px;height:48px;border-radius:12px;border:1px solid transparent;
+  background:var(--accent2);color:#fff;cursor:pointer;display:grid;place-items:center}
+.aegis-chat-send:hover{background:var(--accent);color:#06220f}
+.aegis-chat-send svg{width:19px;height:19px}
 </style>
 </head>
 <body>
@@ -1354,6 +1403,270 @@ fieldset.extras legend{font-weight:600;font-size:.95rem;padding:0 6px}
       navigator.clipboard.writeText(text).then(done, fallback);
     } else { fallback(); }
   });
+
+  /* ---------- chatbot: rule-based quick answers, HU/EN/DE ---------- */
+  var CHAT_UI = {
+    hu: {fab:'Kérdése van?', title:'AEGIS asszisztens', sub:'Automatikus gyorsválaszok — árak, légtér, foglalás',
+      placeholder:'Írja be a kérdését…', send:'Küldés', close:'Chat bezárása', open:'Chat megnyitása',
+      chips:{prices:'Árak és csomagok', airspace:'Légtér és engedély', turnaround:'Átadási idő',
+             area:'Szolgáltatási terület', booking:'Foglalás'}},
+    en: {fab:'Questions?', title:'AEGIS assistant', sub:'Instant automated answers — prices, airspace, booking',
+      placeholder:'Type your question…', send:'Send', close:'Close chat', open:'Open chat',
+      chips:{prices:'Prices & packages', airspace:'Airspace & permits', turnaround:'Turnaround',
+             area:'Service area', booking:'Booking'}},
+    de: {fab:'Fragen?', title:'AEGIS Assistent', sub:'Automatische Schnellantworten — Preise, Luftraum, Buchung',
+      placeholder:'Ihre Frage eingeben…', send:'Senden', close:'Chat schließen', open:'Chat öffnen',
+      chips:{prices:'Preise & Pakete', airspace:'Luftraum & Genehmigung', turnaround:'Lieferzeit',
+             area:'Einsatzgebiet', booking:'Buchung'}}
+  };
+  var CHAT_MAIL = '<a href="mailto:aegis.dron@gmail.com">aegis.dron@gmail.com</a>';
+  var CHAT_A = {
+    hu: {
+      greeting:'<p>Üdvözöljük az AEGIS-nél! Gyors válaszokat adok az árakról, a légtérszabályokról, az átadási időről, a szolgáltatási területről és a foglalásról.</p><p>Válasszon témát, vagy írja be a kérdését.</p>',
+      prices:'<p>Csomagjaink Budapesten (kiszállási díj nélkül):</p><ul><li><b>Alap – Légifotó:</b> 29 900 Ft (10–15 retusált fotó)</li><li><b>Standard – Fotó + videó:</b> 44 900 Ft (15–20 fotó + 60–90 másodperces 4K videó) — legnépszerűbb</li><li><b>Prémium – FPV élmény:</b> 59 900 Ft (FPV bejárás + fotó + videó)</li><li><b>Telek csomag:</b> 29 900 Ft</li><li><b>Építkezés-dokumentálás:</b> 24 900 Ft / alkalom</li></ul><p>Kiegészítők 7 900 Ft-tól (pl. 360° panoráma +14 900 Ft). Budapesten kívül a kiszállás 100 Ft/km oda-vissza. Pontos becsléshez használja a <a href="#kalkulator">kalkulátort</a>, részletek a <a href="#csomagok">Csomagok</a> részben.</p>',
+      airspace:'<p>Lakott terület felett csak légtérengedéllyel repülhetünk, amelyet legalább <b>30 nappal</b> a repülés előtt kell kérelmezni. Az ügyintézést mi végezzük, és minden helyszín légterét foglalás előtt ellenőrizzük.</p><p>A1/A3 képesítéssel, a szabályok betartásával dolgozunk — engedély nélkül, „holnapra” nem vállalunk repülést lakott terület felett. Külterületen gyakran rövidebb határidővel is tudunk repülni.</p>',
+      turnaround:'<p>Ajánlatkérésre munkanapokon <b>24 órán belül</b> válaszolunk. A kész anyagot a repülés után jellemzően 48 órán belül, csomagtól függően legfeljebb 2–3 munkanap alatt adjuk át online, hirdetésre készen.</p><p>A repülés legkorábbi időpontját a légtérhelyzet határozza meg: lakott területen legalább 30 nap az engedélyezés.</p>',
+      area:'<p>Bázisunk Budapest — mind a 23 kerületben dolgozunk, a csomagárak ide vonatkoznak. Pest megyében rendszeresen vállalunk munkát (pl. Vecsés, Üllő, Gyál, Dunaharaszti, Érd, Szentendre, Gödöllő), ott a kiszállás 100 Ft/km oda-vissza.</p><p>Nagyobb vagy rendszeres feladat esetén országosan is egyeztetünk. Részletek a <a href="#terulet">Szolgáltatási terület</a> részben.</p>',
+      booking:'<p>Foglaláshoz töltse ki az <a href="#kapcsolat">ajánlatkérő űrlapot</a>, vagy írjon e-mailt: ' + CHAT_MAIL + '.</p><p>Írja meg a helyszínt és a feladatot — munkanapokon 24 órán belül válaszolunk a légtérhelyzettel és a legkorábbi lehetséges időponttal. Lakott területen érdemes legalább 30 nappal előre jelezni, a légtérengedély miatt.</p>',
+      weather:'<p>Erős szélben vagy esőben nem repülünk — sem a biztonság, sem a képminőség nem engedi. Ilyenkor díjmentesen új időpontot egyeztetünk, az engedély érvényességi idején belül.</p>',
+      payment:'<p>A fizetési feltételeket minden esetben az írásos ajánlatban rögzítjük a munka megkezdése előtt, így előre pontosan tudja a végösszeget. Rejtett költség nincs: ha kiszállás vagy engedélyügyintézés merül fel, az is szerepel az ajánlatban.</p>',
+      fpv:'<p>Az FPV bejárás egyetlen folyamatos, filmszerű repülés a bejárattól a kertig, a DJI Avata 2 védett rotorjaival beltérben is biztonságosan. A Prémium csomag tartalmazza (59 900 Ft), fotókkal és 4K videóval együtt — részletek a <a href="#csomagok">Csomagok</a> részben.</p>',
+      telek:'<p>Telekértékesítéshez külön csomagunk van: <b>Telek csomag — 29 900 Ft</b>, 10–15 retusált légifelvétellel több magasságból, a telekhatárok, a környezet és a megközelítés bemutatásával. Átadás 2 munkanap alatt.</p>',
+      epitkezes:'<p>Építkezés-dokumentálás havi csomagban: <b>24 900 Ft / alkalom</b>. Azonos, ismételhető nézőpontokból készült, dátumozott fotósorozat minden szakaszról — a tulajdonosnak, a kivitelezőnek vagy a finanszírozónak.</p>',
+      rendezveny:'<p>Rendezvényekről és vállalkozásokról is készítünk légi fotót és videót, közösségi médiára szabott rövid változatban is. Az ár a feladattól függ — kérjen egyedi ajánlatot az <a href="#kapcsolat">űrlapon</a> vagy e-mailben: ' + CHAT_MAIL + '.</p>',
+      hokamera:'<p>Hőkamerás vizsgálatot jelenleg nem vállalunk: a flottánkban nincs hőkamera, és nem hirdetünk olyan szolgáltatást, amit nem tudunk saját eszközzel elvégezni. Tetőről és homlokzatról vizuális felvételeket készítünk, amelyek sok hibát így is feltárnak.</p>',
+      fleet:'<p>Négy DJI drónnal dolgozunk: Mini 4 Pro (fő munkagép, 4K), Mini 3 Pro (tartalék), Avata 2 (FPV bejárások) és Neo 2 (közösségi tartalom). Részletek a <a href="#flotta">Flotta</a> részben.</p>',
+      usage:'<p>Igen, az átadott anyagot az ingatlan értékesítéséhez és a vállalkozása bemutatásához szabadon felhasználhatja, beleértve az ingatlanhirdetési portálokat és a közösségi médiát is. A pontos felhasználási feltételeket az ajánlat tartalmazza.</p>',
+      privacy:'<p>A felvételek a megrendelő ingatlanára fókuszálnak. A repülést a hatályos légügyi és adatkezelési szabályok szerint végezzük, és kerüljük a szomszédos ingatlanok szükségtelen, közeli felvételeit.</p>',
+      calculator:'<p>A <a href="#kalkulator">kalkulátorban</a> egy perc alatt kiszámolhatja a becsült végösszeget csomaggal, kiegészítőkkel és kiszállással együtt — és onnan közvetlenül ajánlatot is kérhet.</p>',
+      contact:'<p>Elérhetőségünk: ' + CHAT_MAIL + ', vagy töltse ki az <a href="#kapcsolat">ajánlatkérő űrlapot</a>. Munkanapokon 24 órán belül válaszolunk.</p>',
+      hello:'<p>Üdvözöljük! Miben segíthetek — árak, légtérszabályok, átadási idő, szolgáltatási terület vagy foglalás?</p>',
+      thanks:'<p>Szívesen! Ha további kérdése van, írjon nyugodtan — vagy kérjen ajánlatot az <a href="#kapcsolat">űrlapon</a>.</p>',
+      fallback:'<p>Erre sajnos nem tudok automatikus választ adni. Próbálja a fenti témákat, vagy írjon nekünk: töltse ki az <a href="#kapcsolat">ajánlatkérő űrlapot</a>, illetve e-mail: ' + CHAT_MAIL + ' — munkanapokon 24 órán belül válaszolunk.</p>'
+    },
+    en: {
+      greeting:'<p>Welcome to AEGIS! I give instant answers about prices, airspace rules, turnaround, our service area and booking.</p><p>Pick a topic or type your question.</p>',
+      prices:'<p>Our packages in Budapest (no travel fee):</p><ul><li><b>Basic – Aerial photos:</b> 29 900 Ft (10–15 retouched photos)</li><li><b>Standard – Photo + video:</b> 44 900 Ft (15–20 photos + 60–90 sec 4K video) — most popular</li><li><b>Premium – FPV experience:</b> 59 900 Ft (FPV tour + photos + video)</li><li><b>Plot package:</b> 29 900 Ft</li><li><b>Construction documentation:</b> 24 900 Ft / session</li></ul><p>Add-ons from 7 900 Ft (e.g. 360° panorama +14 900 Ft). Outside Budapest, travel is 100 Ft/km round trip. Use the <a href="#kalkulator">calculator</a> for an exact estimate; details under <a href="#csomagok">Packages</a>.</p>',
+      airspace:'<p>Over populated areas we may only fly with an airspace permit, which must be requested at least <b>30 days</b> before the flight. We handle the paperwork and check the airspace of every location before booking.</p><p>We fly with an A1/A3 qualification and follow the rules — we do not offer permit-free “tomorrow” flights over populated areas. Outside built-up areas, shorter lead times are often possible.</p>',
+      turnaround:'<p>We reply to quote requests within <b>24 hours</b> on working days. Finished material is delivered online typically within 48 hours after the flight, at most 2–3 working days depending on the package, ready to publish.</p><p>The earliest flight date depends on the airspace: in populated areas, permitting takes at least 30 days.</p>',
+      area:'<p>We are based in Budapest — we work in all 23 districts, and package prices apply there. We regularly work across Pest county (e.g. Vecsés, Üllő, Gyál, Dunaharaszti, Érd, Szentendre, Gödöllő); travel there is 100 Ft/km round trip.</p><p>For larger or recurring jobs we can travel nationwide by agreement. Details under <a href="#terulet">Service area</a>.</p>',
+      booking:'<p>To book, fill in the <a href="#kapcsolat">quote form</a> or email us at ' + CHAT_MAIL + '.</p><p>Tell us the location and the task — we reply within 24 hours on working days with the airspace situation and the earliest possible date. In populated areas, please allow at least 30 days for the airspace permit.</p>',
+      weather:'<p>We do not fly in strong wind or rain — neither safety nor image quality allows it. In that case we reschedule free of charge, within the permit’s validity period.</p>',
+      payment:'<p>Payment terms are always set out in the written quote before work begins, so you know the final total in advance. No hidden costs: if travel or permit administration applies, it is included in the quote.</p>',
+      fpv:'<p>An FPV tour is one continuous, cinematic flight from the entrance to the garden, flown safely indoors too with the DJI Avata 2’s protected rotors. It is included in the Premium package (59 900 Ft) with photos and 4K video — see <a href="#csomagok">Packages</a>.</p>',
+      telek:'<p>For selling a plot we have a dedicated package: <b>Plot package — 29 900 Ft</b>, with 10–15 retouched aerial photos from several altitudes showing boundaries, surroundings and access. Delivered within 2 working days.</p>',
+      epitkezes:'<p>Construction documentation as a monthly package: <b>24 900 Ft / session</b>. Dated photo series from identical, repeatable viewpoints at every stage — for the owner, contractor or financier.</p>',
+      rendezveny:'<p>We also shoot aerial photo and video of events and businesses, including short versions tailored for social media. Pricing depends on the task — request a custom quote via the <a href="#kapcsolat">form</a> or by email: ' + CHAT_MAIL + '.</p>',
+      hokamera:'<p>We do not currently offer thermal imaging: our fleet has no thermal camera, and we do not advertise services we cannot perform with our own equipment. We do provide visual roof and façade imagery, which reveals many issues.</p>',
+      fleet:'<p>We fly four DJI drones: Mini 4 Pro (main workhorse, 4K), Mini 3 Pro (backup), Avata 2 (FPV tours) and Neo 2 (social content). Details under <a href="#flotta">Fleet</a>.</p>',
+      usage:'<p>Yes, you may freely use the delivered material to sell your property and present your business, including property portals and social media. Exact usage terms are included in the quote.</p>',
+      privacy:'<p>Imagery focuses on the client’s property. We fly in line with current aviation and data-protection rules and avoid unnecessary close-up shots of neighbouring properties.</p>',
+      calculator:'<p>With the <a href="#kalkulator">calculator</a> you can estimate the total in a minute — package, add-ons and travel included — and request a quote directly from there.</p>',
+      contact:'<p>You can reach us at ' + CHAT_MAIL + ' or via the <a href="#kapcsolat">quote form</a>. We reply within 24 hours on working days.</p>',
+      hello:'<p>Hello! How can I help — prices, airspace rules, turnaround, service area or booking?</p>',
+      thanks:'<p>You are welcome! If you have more questions, just ask — or request a quote via the <a href="#kapcsolat">form</a>.</p>',
+      fallback:'<p>Sorry, I cannot answer that automatically. Try the topics above, or write to us: fill in the <a href="#kapcsolat">quote form</a> or email ' + CHAT_MAIL + ' — we reply within 24 hours on working days.</p>'
+    },
+    de: {
+      greeting:'<p>Willkommen bei AEGIS! Ich gebe schnelle Antworten zu Preisen, Luftraumregeln, Lieferzeit, Einsatzgebiet und Buchung.</p><p>Wählen Sie ein Thema oder geben Sie Ihre Frage ein.</p>',
+      prices:'<p>Unsere Pakete in Budapest (ohne Anfahrtspauschale):</p><ul><li><b>Basis – Luftfotos:</b> 29 900 Ft (10–15 retuschierte Fotos)</li><li><b>Standard – Foto + Video:</b> 44 900 Ft (15–20 Fotos + 60–90 Sek. 4K-Video) — am beliebtesten</li><li><b>Premium – FPV-Erlebnis:</b> 59 900 Ft (FPV-Rundflug + Fotos + Video)</li><li><b>Grundstückspaket:</b> 29 900 Ft</li><li><b>Baudokumentation:</b> 24 900 Ft / Termin</li></ul><p>Zusatzleistungen ab 7 900 Ft (z. B. 360°-Panorama +14 900 Ft). Außerhalb von Budapest kostet die Anfahrt 100 Ft/km hin und zurück. Eine genaue Schätzung gibt der <a href="#kalkulator">Preisrechner</a>; Details unter <a href="#csomagok">Pakete</a>.</p>',
+      airspace:'<p>Über besiedeltem Gebiet dürfen wir nur mit Luftraumgenehmigung fliegen, die mindestens <b>30 Tage</b> vor dem Flug beantragt werden muss. Wir übernehmen die Abwicklung und prüfen den Luftraum jedes Standorts vor der Buchung.</p><p>Wir fliegen mit A1/A3-Qualifikation und regelkonform — Flüge „für morgen“ ohne Genehmigung über besiedeltem Gebiet bieten wir nicht an. Außerhalb bebauter Gebiete sind oft kürzere Fristen möglich.</p>',
+      turnaround:'<p>Auf Angebotsanfragen antworten wir werktags innerhalb von <b>24 Stunden</b>. Das fertige Material liefern wir online in der Regel innerhalb von 48 Stunden nach dem Flug, je nach Paket spätestens in 2–3 Werktagen, veröffentlichungsfertig.</p><p>Der frühestmögliche Flugtermin hängt vom Luftraum ab: In besiedeltem Gebiet dauert die Genehmigung mindestens 30 Tage.</p>',
+      area:'<p>Unser Standort ist Budapest — wir arbeiten in allen 23 Bezirken, dort gelten die Paketpreise. Im Komitat Pest sind wir regelmäßig unterwegs (z. B. Vecsés, Üllő, Gyál, Dunaharaszti, Érd, Szentendre, Gödöllő); die Anfahrt kostet dort 100 Ft/km hin und zurück.</p><p>Für größere oder wiederkehrende Aufträge kommen wir nach Absprache auch landesweit. Details unter <a href="#terulet">Einsatzgebiet</a>.</p>',
+      booking:'<p>Zur Buchung füllen Sie das <a href="#kapcsolat">Angebotsformular</a> aus oder schreiben Sie an ' + CHAT_MAIL + '.</p><p>Nennen Sie Ort und Aufgabe — wir antworten werktags innerhalb von 24 Stunden mit der Luftraumsituation und dem frühestmöglichen Termin. In besiedeltem Gebiet planen Sie bitte mindestens 30 Tage für die Genehmigung ein.</p>',
+      weather:'<p>Bei starkem Wind oder Regen fliegen wir nicht — weder Sicherheit noch Bildqualität lassen das zu. Dann vereinbaren wir kostenlos einen neuen Termin innerhalb der Gültigkeit der Genehmigung.</p>',
+      payment:'<p>Die Zahlungsbedingungen stehen immer im schriftlichen Angebot, bevor die Arbeit beginnt — Sie kennen den Endpreis also im Voraus. Keine versteckten Kosten: Anfahrt oder Genehmigungsabwicklung sind im Angebot ausgewiesen.</p>',
+      fpv:'<p>Ein FPV-Rundflug ist ein einziger, filmischer Flug vom Eingang bis in den Garten, mit den geschützten Rotoren der DJI Avata 2 auch in Innenräumen sicher. Enthalten im Premium-Paket (59 900 Ft) mit Fotos und 4K-Video — siehe <a href="#csomagok">Pakete</a>.</p>',
+      telek:'<p>Für den Grundstücksverkauf gibt es ein eigenes Paket: <b>Grundstückspaket — 29 900 Ft</b> mit 10–15 retuschierten Luftfotos aus mehreren Höhen, die Grenzen, Umgebung und Zufahrt zeigen. Lieferung innerhalb von 2 Werktagen.</p>',
+      epitkezes:'<p>Baudokumentation als Monatspaket: <b>24 900 Ft / Termin</b>. Datierte Fotoserien aus identischen, wiederholbaren Blickwinkeln zu jeder Bauphase — für Eigentümer, Bauunternehmen oder Finanzierung.</p>',
+      rendezveny:'<p>Wir erstellen auch Luftfotos und -videos von Veranstaltungen und Unternehmen, inklusive Kurzversionen für Social Media. Der Preis hängt von der Aufgabe ab — fordern Sie ein individuelles Angebot über das <a href="#kapcsolat">Formular</a> oder per E-Mail an: ' + CHAT_MAIL + '.</p>',
+      hokamera:'<p>Wärmebilduntersuchungen bieten wir derzeit nicht an: Unsere Flotte hat keine Wärmebildkamera, und wir bewerben keine Leistungen, die wir nicht mit eigener Ausrüstung erbringen können. Visuelle Dach- und Fassadenaufnahmen erstellen wir gern — sie zeigen viele Mängel.</p>',
+      fleet:'<p>Wir fliegen vier DJI-Drohnen: Mini 4 Pro (Hauptgerät, 4K), Mini 3 Pro (Reserve), Avata 2 (FPV-Rundflüge) und Neo 2 (Social-Media-Inhalte). Details unter <a href="#flotta">Flotte</a>.</p>',
+      usage:'<p>Ja, Sie dürfen das gelieferte Material frei zum Verkauf Ihrer Immobilie und zur Präsentation Ihres Unternehmens nutzen, auch auf Immobilienportalen und in sozialen Medien. Die genauen Nutzungsbedingungen stehen im Angebot.</p>',
+      privacy:'<p>Die Aufnahmen konzentrieren sich auf die Immobilie des Auftraggebers. Wir fliegen nach den geltenden Luftfahrt- und Datenschutzregeln und vermeiden unnötige Nahaufnahmen von Nachbargrundstücken.</p>',
+      calculator:'<p>Mit dem <a href="#kalkulator">Preisrechner</a> schätzen Sie den Gesamtpreis in einer Minute — Paket, Zusatzleistungen und Anfahrt inklusive — und können von dort direkt ein Angebot anfordern.</p>',
+      contact:'<p>Sie erreichen uns unter ' + CHAT_MAIL + ' oder über das <a href="#kapcsolat">Angebotsformular</a>. Wir antworten werktags innerhalb von 24 Stunden.</p>',
+      hello:'<p>Guten Tag! Womit kann ich helfen — Preise, Luftraumregeln, Lieferzeit, Einsatzgebiet oder Buchung?</p>',
+      thanks:'<p>Gern geschehen! Bei weiteren Fragen schreiben Sie einfach — oder fordern Sie ein Angebot über das <a href="#kapcsolat">Formular</a> an.</p>',
+      fallback:'<p>Dazu kann ich leider keine automatische Antwort geben. Versuchen Sie die Themen oben oder schreiben Sie uns: über das <a href="#kapcsolat">Angebotsformular</a> oder per E-Mail an ' + CHAT_MAIL + ' — wir antworten werktags innerhalb von 24 Stunden.</p>'
+    }
+  };
+  /* keyword stems, accent-free; short words (<4 chars) must match a whole token.
+     Specific topics come first so they win ties. */
+  var CHAT_TOPICS = [
+    {key:'hokamera', kw:['hokamera','thermal','warmebild','thermograf','infrared','infrarot']},
+    {key:'fpv', kw:['fpv','belso bejaras','indoor tour','innenrundflug','bejaras','rundflug']},
+    {key:'telek', kw:['telek','plot','grundstuck','land sale','telekeladas']},
+    {key:'epitkezes', kw:['epitkezes','construction','baudokument','baufortschritt','kivitelezes']},
+    {key:'rendezveny', kw:['rendezveny','event','veranstaltung','esemeny','hochzeit','eskuvo','wedding']},
+    {key:'weather', kw:['idojaras','weather','wetter','eso','esob','esos','esot','rain','regen','szel','wind','atutemez','reschedul','verschieb']},
+    {key:'payment', kw:['fizet','payment','zahlung','bezahlen','szamla','invoice','rechnung','atutalas','transfer','uberweisung']},
+    {key:'usage', kw:['felhasznal','usage','nutzung','jogok','rights','rechte','hirdetesben','portal']},
+    {key:'privacy', kw:['szomszed','neighbour','neighbor','nachbar','maganelet','privacy','datenschutz','adatvedelem']},
+    {key:'fleet', kw:['flotta','fleet','flotte','dronok','drones','drohnen','gepek','milyen dron','which drone','welche drohne']},
+    {key:'airspace', kw:['legter','engedely','airspace','permit','permission','luftraum','genehmigung','erlaubnis','szabaly','rules','regeln','a1/a3','kepesites','qualification','qualifikation','lakott','populated','besiedelt']},
+    {key:'turnaround', kw:['atadas','atfut','turnaround','delivery','lieferzeit','mennyi ido','how long','wie lange','mikorra','hatarid','deadline','frist','valaszido','response time','antwortzeit']},
+    {key:'area', kw:['terulet','service area','einsatzgebiet','hol dolgoz','where do you','wo arbeiten','kiszallas','travel fee','anfahrt','budapesten kivul','outside budapest','ausserhalb','pest megye','videk']},
+    {key:'calculator', kw:['kalkulator','calculator','preisrechner','becsles','estimate','schatzung','szamol']},
+    {key:'booking', kw:['foglal','book','buchung','buchen','ajanlat','quote','angebot','idopont','appointment','termin','rendel','order','bestell']},
+    {key:'contact', kw:['kapcsolat','contact','kontakt','email','e-mail','elerhetoseg','reach you','erreichen']},
+    {key:'prices', kw:['ar','arak','arat','mennyibe','kerul','csomag','dija','dijak','koltseg','price','pricing','cost','package','preis','kosten','paket','how much','wie viel','wieviel','kiegészit','kiegeszit','add-on','addon','zusatz']},
+    {key:'hello', kw:['szia','hello','hallo','udvozl','guten tag','jo napot','hey']},
+    {key:'thanks', kw:['koszonom','koszi','thanks','thank you','danke','vielen dank']}
+  ];
+  function chatNorm(s){
+    s = String(s).toLowerCase().replace(/ß/g, 'ss');
+    if(s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s;
+  }
+  function chatMatch(text){
+    var norm = chatNorm(text);
+    var tokens = norm.split(/[^a-z0-9]+/).filter(function(t){ return t; });
+    var best = null, bestScore = 0;
+    CHAT_TOPICS.forEach(function(topic){
+      var score = 0;
+      topic.kw.forEach(function(kw){
+        var k = chatNorm(kw);
+        if(k.indexOf(' ') >= 0){ if(norm.indexOf(k) >= 0) score++; return; }
+        var hit = tokens.some(function(t){
+          return k.length < 4 ? t === k : t.indexOf(k) === 0;
+        });
+        if(hit) score++;
+      });
+      if(score > bestScore){ bestScore = score; best = topic.key; }
+    });
+    return best || 'fallback';
+  }
+
+  var chatHistory = [{r:'b', k:'greeting'}];
+  var chatOpen = false, chatBusy = false, chatQueue = [];
+  var chatFab = document.createElement('button');
+  chatFab.type = 'button';
+  chatFab.className = 'aegis-chat-fab';
+  chatFab.setAttribute('aria-expanded', 'false');
+  chatFab.setAttribute('aria-controls', 'aegis-chat-panel');
+  chatFab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span></span>';
+
+  var chatPanel = document.createElement('div');
+  chatPanel.className = 'aegis-chat-panel';
+  chatPanel.id = 'aegis-chat-panel';
+  chatPanel.setAttribute('role', 'dialog');
+  chatPanel.hidden = true;
+  chatPanel.innerHTML =
+    '<div class="aegis-chat-head"><span class="mark" aria-hidden="true">◎</span>' +
+    '<div><h2></h2><p></p></div>' +
+    '<button type="button" class="aegis-chat-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>' +
+    '<div class="aegis-chat-msgs" role="log" aria-live="polite"></div>' +
+    '<div class="aegis-chat-chips"></div>' +
+    '<form class="aegis-chat-form"><input type="text" autocomplete="off" maxlength="300">' +
+    '<button type="submit" class="aegis-chat-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button></form>';
+  document.body.appendChild(chatFab);
+  document.body.appendChild(chatPanel);
+
+  var chatMsgs = chatPanel.querySelector('.aegis-chat-msgs');
+  var chatChips = chatPanel.querySelector('.aegis-chat-chips');
+  var chatInput = chatPanel.querySelector('.aegis-chat-form input');
+  var chatCloseBtn = chatPanel.querySelector('.aegis-chat-close');
+
+  function chatScroll(){ chatMsgs.scrollTop = chatMsgs.scrollHeight; }
+  function renderChatMsgs(){
+    chatMsgs.innerHTML = '';
+    chatHistory.forEach(function(m){
+      var div = document.createElement('div');
+      div.className = 'aegis-chat-msg ' + (m.r === 'b' ? 'bot' : 'user');
+      if(m.r === 'b'){
+        div.innerHTML = (CHAT_A[current] && CHAT_A[current][m.k]) || CHAT_A.hu[m.k] || '';
+      } else if(m.q){
+        div.textContent = CHAT_UI[current].chips[m.k] || CHAT_UI.hu.chips[m.k];
+      } else {
+        div.textContent = m.t;
+      }
+      chatMsgs.appendChild(div);
+    });
+    chatScroll();
+  }
+  function renderChat(){
+    var ui = CHAT_UI[current] || CHAT_UI.hu;
+    chatFab.querySelector('span').textContent = ui.fab;
+    chatFab.setAttribute('aria-label', chatOpen ? ui.close : ui.open);
+    chatPanel.setAttribute('aria-label', ui.title);
+    chatPanel.querySelector('.aegis-chat-head h2').textContent = ui.title;
+    chatPanel.querySelector('.aegis-chat-head p').textContent = ui.sub;
+    chatCloseBtn.setAttribute('aria-label', ui.close);
+    chatInput.placeholder = ui.placeholder;
+    chatInput.setAttribute('aria-label', ui.placeholder);
+    chatPanel.querySelector('.aegis-chat-send').setAttribute('aria-label', ui.send);
+    chatChips.innerHTML = '';
+    ['prices','airspace','turnaround','area','booking'].forEach(function(key){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'aegis-chat-chip';
+      b.textContent = ui.chips[key];
+      b.addEventListener('click', function(){ chatAsk({r:'u', k:key, q:1}, key); });
+      chatChips.appendChild(b);
+    });
+    renderChatMsgs();
+  }
+  function chatAnswer(topicKey){
+    var typing = document.createElement('div');
+    typing.className = 'aegis-chat-typing';
+    typing.setAttribute('aria-hidden', 'true');
+    typing.innerHTML = '<span></span><span></span><span></span>';
+    chatMsgs.appendChild(typing);
+    chatScroll();
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(function(){
+      if(typing.parentNode) typing.parentNode.removeChild(typing);
+      chatHistory.push({r:'b', k:topicKey});
+      renderChatMsgs();
+      chatBusy = false;
+      if(chatQueue.length){
+        var next = chatQueue.shift();
+        chatBusy = true;
+        chatAnswer(next);
+      }
+    }, reduced ? 0 : 420);
+  }
+  function chatAsk(userEntry, topicKey){
+    chatHistory.push(userEntry);
+    renderChatMsgs();
+    if(chatBusy){ chatQueue.push(topicKey); return; }
+    chatBusy = true;
+    chatAnswer(topicKey);
+  }
+  function setChatOpen(open){
+    chatOpen = open;
+    chatPanel.hidden = !open;
+    chatFab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    renderChat();
+    if(open){
+      if(window.matchMedia && window.matchMedia('(pointer: fine)').matches) chatInput.focus();
+    } else {
+      chatFab.focus();
+    }
+  }
+  chatFab.addEventListener('click', function(){ setChatOpen(!chatOpen); });
+  chatCloseBtn.addEventListener('click', function(){ setChatOpen(false); });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && chatOpen) setChatOpen(false);
+  });
+  chatPanel.querySelector('.aegis-chat-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var text = chatInput.value.trim();
+    if(!text) return;
+    chatInput.value = '';
+    chatAsk({r:'u', t:text}, chatMatch(text));
+  });
+  /* in-page links inside answers: close the panel so the section is visible */
+  chatMsgs.addEventListener('click', function(e){
+    var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if(a) setChatOpen(false);
+  });
+  /* follow the site language (apply() runs first: its listener was registered earlier) */
+  document.querySelectorAll('.lang-switch button').forEach(function(b){
+    b.addEventListener('click', renderChat);
+  });
+  renderChat();
 })();
 </script>
 </body>
