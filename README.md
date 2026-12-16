@@ -25,4 +25,4 @@ A1/A3 képesítés. Lakott terület feletti repüléshez a szükséges légtére
 
 ## Kapcsolat
 
-E-mail: aegis.drone@gmail.com
+E-mail: aegis.dron@gmail.com
